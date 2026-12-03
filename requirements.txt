@@ -1,0 +1,6 @@
+typer
+questionary
+rich
+plyer
+pandas
+plotext
