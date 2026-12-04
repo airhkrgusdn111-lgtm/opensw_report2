@@ -1,21 +1,50 @@
 import time
+from plyer import notification
+from rich.console import Console
+from rich.progress import BarColumn, Progress, TextColumn
+
+console = Console()
 
 
 def run_timer(subject: str, task: str, minutes: int, demo: bool = False) -> None:
     """
     지정된 시간 동안 카운트다운을 수행하고 종료 시 데스크톱 알림을 보냅니다.
-    - demo=True 일 때는 발표 시연용으로 5초만 카운트다운합니다. 시연 영상 녹화시 사용.
+    - demo=True 일 때는 발표 시연용으로 5초만 카운트다운합니다.
     """
     total_seconds = 5 if demo else minutes * 60
+    ticks = total_seconds * 10  # 0.1초 단위 갱신
 
-    # =========================================================================
-    # TODO [박세연 담당 - 브랜치: feat/timer]
-    # 1. rich.progress.Progress 를 사용해 남은 시간과 진행률 바(BarColumn 등)를 실시간 출력하세요.
-    # 2. 카운트다운이 끝나면 plyer.notification.notify() 로 OS 데스크톱 알림을 띄우세요.
-    #    (예: title="StudyTerm 타이머 종료", message=f"[{subject}] {task} 완료!")
-    # =========================================================================
+    console.print(f"\n[bold cyan]▶ 학습 시작:[/bold cyan] [{subject}] {task}")
 
-    # 아래 임시 코드는 기능 구현 후 삭제하세요.
-    print(f"[임시 타이머 시작] {subject} - {task} ({total_seconds}초 대기)")
-    time.sleep(total_seconds)
-    print("[임시 타이머 종료]")
+    with Progress(
+        TextColumn("[bold blue]{task.description}"),
+        BarColumn(bar_width=35),
+        TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+        TextColumn("• 남은 시간: [bold yellow]{task.fields[remaining]}[/bold yellow]"),
+        console=console,
+    ) as progress:
+        timer_task = progress.add_task(
+            description=f"{subject}",
+            total=ticks,
+            remaining=f"{total_seconds}초",
+        )
+
+        for step in range(ticks):
+            time.sleep(0.1)
+            rem_sec = max(0, total_seconds - (step + 1) // 10)
+            mins, secs = divmod(rem_sec, 60)
+            rem_text = f"{mins}분 {secs:02d}초" if mins > 0 else f"{secs}초"
+            progress.update(timer_task, advance=1, remaining=rem_text)
+
+    console.print("[bold green]✔ 집중 시간이 종료되었습니다![/bold green]")
+
+    # OS 데스크톱 알림 발송
+    try:
+        notification.notify(
+            title="StudyTerm 타이머 종료",
+            message=f"[{subject}] {task} 학습을 완료했습니다!",
+            app_name="StudyTerm",
+            timeout=5,
+        )
+    except Exception as e:
+        console.print(f"[dim](데스크톱 알림을 표시할 수 없는 환경입니다: {e})[/dim]")
